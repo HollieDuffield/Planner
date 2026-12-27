@@ -2881,6 +2881,28 @@ Object.assign(A,{
     B.cats=nc;save('bucket');closeSheet();}
 });
 
+/* ---------- add data from a link (for iPhone Shortcuts) ---------- */
+function urlImport(){
+  let q;try{q=new URLSearchParams(location.search);}catch(e){return;}
+  if(!['vo2','weight','screen','social'].some(k=>q.has(k)))return;
+  let tries=0;
+  const go=()=>{
+    if(!(ready&&AUTH&&syncState==='live')){if(++tries<120){setTimeout(go,500);return;}toast('Couldn’t connect, so nothing was added. Check you’re signed in, then run it again.');return;}
+    const dq=q.get('date')||'',date=/^\d{4}-\d{2}-\d{2}$/.test(dq)?dq:todayKey(),done=[];
+    const val=k=>String(q.get(k)||'').trim().replace(',','.');
+    const B=bench();let fit=false;
+    const v2=parseFloat(val('vo2'));if(v2>0&&v2<100){B.vo2=B.vo2.filter(x=>x.date!==date);B.vo2.push({id:uid(),date,v:round(v2,1)});fit=true;done.push('VO2 max '+round(v2,1));}
+    const kg=parseFloat(val('weight'));if(kg>20&&kg<300){B.weight=B.weight.filter(x=>x.date!==date);B.weight.push({id:uid(),date,v:round(kg,2)});fit=true;done.push('weight '+wFmt(kg));}
+    if(fit)save('fitness');
+    const hrs=k=>{const v=val(k);if(!v)return null;if(v.includes(':'))return parseHrs(v);const x=parseFloat(v);return isNaN(x)?null:x/60;};
+    for(const [k,l] of [['screen','screen time'],['social','social media']]){const h=hrs(k);if(h!=null&&h>=0&&h<=24){const d=dayMut(date);d[k]=round(h,2);touchDay(date);done.push(l+' '+hm(h));}}
+    try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}
+    if(done.length){refresh();toast('Added '+done.join(', ')+(date!==todayKey()?' for '+fmtShort(date):''));}
+  };
+  go();
+}
+if(typeof location!=='undefined')setTimeout(urlImport,0);
+
 /* keep the calendar scrolled to today on phones */
 {const _r=render;render=function(...a){const out=_r.apply(this,a);try{const sc=document.querySelector('.tg-scroll');if(sc){const key=UI.view+'|'+UI.week;if(window.__calPos&&window.__calPos.key===key)sc.scrollLeft=window.__calPos.x;else{const td=sc.querySelector('.tg-dh.today');if(td&&sc.scrollWidth>sc.clientWidth+4)sc.scrollLeft=Math.max(0,td.offsetLeft-56);}window.__calPos={key,x:sc.scrollLeft};sc.addEventListener('scroll',()=>{window.__calPos={key,x:sc.scrollLeft};},{passive:true});}}catch(e){}return out;};}
 
